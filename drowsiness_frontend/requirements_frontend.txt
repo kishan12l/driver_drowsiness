@@ -1,0 +1,4 @@
+# Frontend bridge server dependencies
+# Install these IN ADDITION to the existing drowsiness_detection/requirements.txt
+
+flask==3.0.2

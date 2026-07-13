@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DrowsAI — Driver Alertness Monitor</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/css/style.css" />
+</head>
+<body>
+
+  <!-- ═══════════════ TOP NAV BAR ═════════════════════════════════════════ -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <div class="logo-mark">
+        <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
+          <circle cx="14" cy="14" r="12" stroke="#F5A623" stroke-width="1.5"/>
+          <ellipse cx="14" cy="14" rx="6" ry="4" stroke="#00D4D8" stroke-width="1.5"/>
+          <circle cx="14" cy="14" r="2.5" fill="#F5A623"/>
+        </svg>
+      </div>
+      <span class="logo-text">Drows<span class="logo-accent">AI</span></span>
+      <span class="logo-sub">Driver Alertness Monitor</span>
+    </div>
+    <div class="topbar-center">
+      <div class="status-pill" id="statusPill">
+        <span class="status-dot" id="statusDot"></span>
+        <span id="statusText">System Idle</span>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <div class="session-clock" id="sessionClock">—:——:——</div>
+    </div>
+  </header>
+
+  <!-- ═══════════════ MAIN GRID ════════════════════════════════════════════ -->
+  <main class="grid">
+
+    <!-- ── LEFT: Camera feed ─────────────────────────────────────────────── -->
+    <section class="panel panel-camera">
+      <div class="panel-label">LIVE FEED</div>
+
+      <div class="camera-viewport" id="cameraViewport">
+        <!-- Idle state shown before detection starts -->
+        <div class="camera-idle" id="cameraIdle">
+          <svg width="64" height="64" viewBox="0 0 64 64" fill="none">
+            <rect x="4" y="14" width="56" height="38" rx="6" stroke="#8B8FA8" stroke-width="2"/>
+            <circle cx="32" cy="33" r="10" stroke="#8B8FA8" stroke-width="2"/>
+            <circle cx="32" cy="33" r="4" fill="#8B8FA8" opacity="0.4"/>
+            <path d="M46 14l6-8" stroke="#8B8FA8" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+          <p>Camera feed will appear here</p>
+          <p class="idle-sub">Press <strong>Start Monitoring</strong> below</p>
+        </div>
+
+        <!-- Loading spinner shown while model loads (~15s) -->
+        <div class="camera-loading hidden" id="loadingMsg">
+          &#x23F3;&nbsp;&nbsp;Loading model &mdash; please wait&hellip;
+        </div>
+
+        <!-- Live MJPEG stream connected only after status=active -->
+        <img class="camera-stream hidden" id="cameraStream"
+             src="" alt="Live detection feed" />
+
+        <!-- Alert flash overlay -->
+        <div class="alert-overlay hidden" id="alertOverlay">
+          <div class="alert-icon">⚠</div>
+          <div class="alert-label">DROWSINESS DETECTED</div>
+        </div>
+      </div>
+
+      <!-- Face / eye badges row -->
+      <div class="badges-row" id="badgesRow">
+        <div class="badge" id="badgeFace">
+          <span class="badge-icon">👤</span>
+          <span class="badge-val" id="faceCount">0</span>
+          <span class="badge-label">Faces</span>
+        </div>
+        <div class="badge" id="badgeLeftEye">
+          <span class="badge-icon">👁</span>
+          <span class="badge-val" id="eyeLeft">—</span>
+          <span class="badge-label">Left Eye</span>
+        </div>
+        <div class="badge" id="badgeRightEye">
+          <span class="badge-icon">👁</span>
+          <span class="badge-val" id="eyeRight">—</span>
+          <span class="badge-label">Right Eye</span>
+        </div>
+        <div class="badge">
+          <span class="badge-icon">⚡</span>
+          <span class="badge-val" id="fpsBadge">0</span>
+          <span class="badge-label">FPS</span>
+        </div>
+      </div>
+
+      <!-- Controls -->
+      <div class="controls-row">
+        <button class="btn btn-start" id="btnStart" onclick="startMonitoring()">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+            <polygon points="3,2 14,8 3,14"/>
+          </svg>
+          Start Monitoring
+        </button>
+        <button class="btn btn-stop hidden" id="btnStop" onclick="stopMonitoring()">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+            <rect x="3" y="3" width="4" height="10" rx="1"/>
+            <rect x="9" y="3" width="4" height="10" rx="1"/>
+          </svg>
+          Stop
+        </button>
+      </div>
+    </section>
+
+    <!-- ── RIGHT: Instrument cluster ─────────────────────────────────────── -->
+    <aside class="instruments">
+
+      <!-- Alertness Gauge (tachometer-style SVG arc) -->
+      <div class="panel panel-gauge">
+        <div class="panel-label">ALERTNESS GAUGE</div>
+        <div class="gauge-wrap">
+          <svg class="gauge-svg" viewBox="0 0 200 120" fill="none">
+            <!-- Track arc (230° sweep) -->
+            <path class="gauge-track"
+              d="M 18 105 A 82 82 0 1 1 182 105"
+              stroke="#1E2130" stroke-width="14" stroke-linecap="round"/>
+            <!-- Fill arc — JS updates stroke-dashoffset -->
+            <path class="gauge-fill" id="gaugeFill"
+              d="M 18 105 A 82 82 0 1 1 182 105"
+              stroke="#00D4D8" stroke-width="14" stroke-linecap="round"
+              stroke-dasharray="257.5" stroke-dashoffset="0"/>
+            <!-- Needle tick marks -->
+            <g class="gauge-ticks" stroke="#2A2E3D" stroke-width="1">
+              <line x1="100" y1="18" x2="100" y2="26" transform="rotate(-115 100 105)"/>
+              <line x1="100" y1="18" x2="100" y2="26" transform="rotate(-86 100 105)"/>
+              <line x1="100" y1="18" x2="100" y2="26" transform="rotate(-57 100 105)"/>
+              <line x1="100" y1="18" x2="100" y2="26" transform="rotate(-28 100 105)"/>
+              <line x1="100" y1="18" x2="100" y2="26" transform="rotate(0 100 105)"/>
+              <line x1="100" y1="18" x2="100" y2="26" transform="rotate(28 100 105)"/>
+              <line x1="100" y1="18" x2="100" y2="26" transform="rotate(57 100 105)"/>
+              <line x1="100" y1="18" x2="100" y2="26" transform="rotate(86 100 105)"/>
+              <line x1="100" y1="18" x2="100" y2="26" transform="rotate(115 100 105)"/>
+            </g>
+            <!-- Centre readout -->
+            <text x="100" y="86" text-anchor="middle"
+                  class="gauge-number" id="gaugeNumber">100</text>
+            <text x="100" y="102" text-anchor="middle" class="gauge-unit">ALERT %</text>
+          </svg>
+          <div class="gauge-state" id="gaugeState">IDLE</div>
+        </div>
+      </div>
+
+      <!-- Session Stats strip -->
+      <div class="panel panel-stats">
+        <div class="panel-label">SESSION STATS</div>
+        <div class="stats-grid">
+          <div class="stat-cell">
+            <div class="stat-val mono" id="statAlerts">0</div>
+            <div class="stat-label">Alerts Fired</div>
+          </div>
+          <div class="stat-cell">
+            <div class="stat-val mono" id="statDuration">0:00</div>
+            <div class="stat-label">Duration</div>
+          </div>
+          <div class="stat-cell">
+            <div class="stat-val mono" id="statScore">0</div>
+            <div class="stat-label">Drowsiness Score</div>
+          </div>
+          <div class="stat-cell">
+            <div class="stat-val mono" id="statFaces">0</div>
+            <div class="stat-label">Faces Tracked</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Score bar -->
+      <div class="panel panel-scorebar">
+        <div class="panel-label">DROWSINESS SCORE  <span class="mono" id="scoreLabel">0 / 30</span></div>
+        <div class="scorebar-track">
+          <div class="scorebar-fill" id="scorebarFill"></div>
+          <div class="scorebar-threshold"></div>
+        </div>
+        <div class="scorebar-legend">
+          <span>Alert</span>
+          <span>⚠ Threshold</span>
+          <span>Drowsy</span>
+        </div>
+      </div>
+
+      <!-- Event log -->
+      <div class="panel panel-log">
+        <div class="panel-label">EVENT LOG</div>
+        <ul class="log-list" id="logList">
+          <li class="log-entry log-idle">No events yet — start monitoring to begin</li>
+        </ul>
+      </div>
+
+    </aside>
+  </main>
+
+  <!-- ═══════════════ ERROR TOAST ══════════════════════════════════════════ -->
+  <div class="toast hidden" id="errorToast">
+    <span class="toast-icon">✕</span>
+    <span id="toastMsg">An error occurred.</span>
+    <button class="toast-close" onclick="document.getElementById('errorToast').classList.add('hidden')">✕</button>
+  </div>
+
+  <script src="/static/js/dashboard.js"></script>
+</body>
+</html>
